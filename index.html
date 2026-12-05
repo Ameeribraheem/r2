@@ -152,7 +152,7 @@
 
 <body class="relative w-screen h-[100dvh] overflow-hidden font-sans text-slate-100">
 
-  <!-- LAYER 1: LOCKED NEOTECH COVER BACKGROUND (./cover.jpg -> Built-in SVG) -->
+  <!-- LAYER 1: LOCKED NEOTECH COVER BACKGROUND -->
   <div id="coverLayer" class="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none">
     <div id="builtinCover" class="absolute inset-0 w-full h-full flex items-center justify-center"
       style="background: radial-gradient(ellipse 68% 72% at 50% 48%, #07336b 0%, #02183b 52%, #000814 100%);">
@@ -323,7 +323,7 @@
     <!-- RIGHT WING: BOOST ORB (5s TIMER) + SPIN + LEFT/RIGHT (ICONS ONLY) -->
     <div class="pointer-events-auto flex items-end gap-2.5 sm:gap-4">
 
-      <!-- Boost Button (Lightning Icon -> 5s Radial Cooldown Timer) -->
+      <!-- Boost Button (Lightning Icon -> 5s Radial Countdown Timer) -->
       <div class="flex flex-col items-center pb-1 sm:pb-2">
         <button id="boostBtn" type="button" aria-label="تسارع"
           class="boost-btn state-ready thumb-btn-boost rounded-full flex items-center justify-center overflow-hidden">
@@ -342,7 +342,7 @@
         </button>
       </div>
 
-      <!-- Spin-in-Place (↺ / ↻) + Steer (◀ / ▶) -->
+      <!-- Spin-in-Place + Steer -->
       <div class="flex flex-col gap-2.5 sm:gap-3 items-center pb-1 sm:pb-2">
         <div class="flex flex-row gap-2.5 sm:gap-3.5 items-center">
           <button type="button" data-dir="spin_ccw" aria-label="دوران عكس عقارب الساعة"
@@ -403,7 +403,7 @@
     </div>
   </div>
 
-  <!-- LAYER 5: SETTINGS MODAL (COVER CHANGE REMOVED) -->
+  <!-- LAYER 5: SETTINGS MODAL (NO COVER CHANGE OPTION) -->
   <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-[#000814]/82 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4">
     <div class="w-full max-w-2xl max-h-[92dvh] rounded-3xl bg-[#041633]/96 border border-cyan-400/30 shadow-2xl flex flex-col overflow-hidden">
 
@@ -612,7 +612,7 @@
     (() => {
       'use strict';
 
-      const CONFIG_STORAGE_KEY = 'neotech_ble_robot_config_v6';
+      const CONFIG_STORAGE_KEY = 'neotech_ble_robot_config_v7';
       const RECONNECT_BACKOFF_MS = [600, 1500, 3000, 5000, 5000];
       const RX_ENABLE_DELAY_MS   = 600;
       const DOUBLE_STOP_GAP_MS   = 55;
@@ -743,13 +743,17 @@
         servoBtns: Array.from(document.querySelectorAll('[data-servo]')),
       };
 
+      function cloneDefault() {
+        return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+      }
+
       function loadConfig() {
         try {
           const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-          if (!raw) return structuredClone(DEFAULT_CONFIG);
+          if (!raw) return cloneDefault();
           const parsed = JSON.parse(raw);
-          return { ...structuredClone(DEFAULT_CONFIG), ...parsed, cmds: { ...DEFAULT_CONFIG.cmds, ...(parsed.cmds || {}) } };
-        } catch (err) { return structuredClone(DEFAULT_CONFIG); }
+          return { ...cloneDefault(), ...parsed, cmds: { ...DEFAULT_CONFIG.cmds, ...(parsed.cmds || {}) } };
+        } catch (err) { return cloneDefault(); }
       }
 
       function saveConfig() {
@@ -757,7 +761,9 @@
       }
 
       function escapeHtml(str) {
-        return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
+        const d = document.createElement('div');
+        d.textContent = String(str);
+        return d.innerHTML;
       }
 
       function addLog(tag, message) {
@@ -1232,7 +1238,6 @@
         }
       }
 
-      // ===== BOOST BUTTON WITH 5-SECOND RADIAL COOLDOWN TIMER =====
       function setBoostRingProgress(fraction) {
         const clamped = Math.max(0, Math.min(1, fraction));
         els.boostRing.style.strokeDashoffset = (BOOST_RING_CIRCUM * (1 - clamped)).toFixed(2);
@@ -1546,7 +1551,7 @@
           els.resetAllBtn.textContent = 'إعادة الضبط';
           els.resetAllBtn.classList.remove('border-rose-400', 'text-rose-300');
 
-          config = structuredClone(DEFAULT_CONFIG);
+          config = cloneDefault();
           saveConfig(); populateSettingsUI(); renderBoostReady(false);
           setConnectionUI(state.status === 'connected' ? 'connected' : 'disconnected');
           showToast('تمت إعادة الضبط', 'info');
